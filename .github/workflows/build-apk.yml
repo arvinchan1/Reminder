@@ -1,0 +1,73 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Prepare web files and apply fixes
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          node << 'EOF'
+          const fs = require('fs');
+          let s = fs.readFileSync('www/index.html', 'utf8');
+          if (!s.includes('window.renderReport')) {
+            s = s.replace(
+              '/* ---------- Init ---------- */',
+              'window.renderReport = renderReport;\n  /* ---------- Init ---------- */'
+            );
+          }
+          s = s.replace('地點與星期之間加空格', '時間與星期之間加空格');
+          s = s.replaceAll('env(safe-area-inset-top, 0px)', 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))');
+          s = s.replaceAll('env(safe-area-inset-bottom, 0px)', 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))');
+          fs.writeFileSync('www/index.html', s, 'utf8');
+          console.log('www/index.html ready');
+          EOF
+
+      - name: Create Capacitor 8 Android project
+        run: |
+          printf '{"name":"teaching-tracker","version":"1.0.0","private":true}\n' > package.json
+          npm install @capacitor/core@8 @capacitor/android@8
+          npm install -D @capacitor/cli@8
+          npx cap init "教班打卡" "com.local.teachingtracker" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Accept Android SDK licenses and install API 36
+        run: |
+          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null || true
+            "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          fi
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          archive: false
