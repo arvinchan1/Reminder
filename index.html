@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="教班打卡">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>教班打卡與收益記錄</title>
+<style>
+:root {
+  --bg: #f3f6f5;
+  --surface: #ffffff;
+  --surface-2: #edf2f0;
+  --text: #152220;
+  --muted: #5c6e6a;
+  --line: #dde5e2;
+  --primary: #0f766e;
+  --primary-dark: #0d5c56;
+  --primary-soft: #e6f4f2;
+  --green: #059669;
+  --green-soft: #e6f7ef;
+  --red: #dc2626;
+  --red-soft: #fdecec;
+  --amber: #d97706;
+  --amber-soft: #fef5e7;
+  --shadow: 0 2px 10px rgba(15, 42, 38, 0.06);
+  --radius: 16px;
+  --nav-h: 68px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-size: 15px; line-height: 1.45;
+  overscroll-behavior-y: contain;
+}
+.app-shell {
+  max-width: 520px; margin: 0 auto;
+  min-height: 100vh; min-height: 100dvh;
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 24px);
+}
+header.topbar {
+  position: sticky; top: 0; z-index: 30;
+  background: rgba(15, 118, 110, 0.98);
+  color: #fff;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-badge {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: rgba(255,255,255,0.18);
+  display: grid; place-items: center;
+}
+.brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.2px; }
+.brand small { display: block; font-size: 11px; opacity: 0.85; font-weight: 400; }
+.offline-pill {
+  font-size: 11px; font-weight: 600;
+  background: rgba(255,255,255,0.18);
+  padding: 4px 9px; border-radius: 999px;
+  white-space: nowrap;
+}
+main { padding: 14px 14px 10px; }
+.page { display: none; animation: fadeIn 0.16s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0.4; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+.card {
+  background: var(--surface); border-radius: var(--radius);
+  padding: 15px; margin-bottom: 12px;
+  box-shadow: var(--shadow); border: 1px solid rgba(221,229,226,0.7);
+}
+.card-title {
+  font-size: 15px; font-weight: 700; margin: 0 0 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.muted { color: var(--muted); font-size: 13px; }
+.tiny { font-size: 12px; color: var(--muted); }
+
+/* Notice / Prompt banner */
+.prompt-card {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #fff; border: none;
+}
+.prompt-card .prompt-tag {
+  display: inline-block; font-size: 11px; font-weight: 700;
+  background: rgba(255,255,255,0.2); padding: 3px 9px; border-radius: 999px;
+  margin-bottom: 6px;
+}
+.prompt-card h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.35; }
+.prompt-card p { margin: 0 0 12px; font-size: 13px; opacity: 0.92; }
+.prompt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.prompt-actions .btn-big {
+  border: none; border-radius: 12px; padding: 13px 10px;
+  font-size: 16px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-big.taught { background: #10b981; color: #fff; }
+.btn-big.missed { background: #fee2e2; color: #b91c1c; }
+.btn-big.light { background: #fff; color: var(--primary-dark); }
+.btn-big:active, .btn:active, .icon-btn:active, .chip:active { transform: scale(0.97); }
+
+.notice-bar {
+  background: var(--amber-soft); border: 1px solid #f7d99e; color: #7c4a03;
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+  font-size: 13px; display: flex; align-items: flex-start; gap: 8px; justify-content: space-between;
+}
+.notice-bar button {
+  background: transparent; border: none; color: #7c4a03; font-weight: 700;
+  cursor: pointer; padding: 2px 4px; font-size: 15px; flex-shrink: 0;
+}
+
+/* Month Picker */
+.picker-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface); border-radius: 14px; padding: 6px;
+  margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid var(--line);
+}
+.picker-row .picker-label { font-weight: 700; font-size: 16px; }
+.icon-btn {
+  width: 40px; height: 40px; border-radius: 10px; border: none;
+  background: var(--surface-2); color: var(--text);
+  display: grid; place-items: center; cursor: pointer; font-size: 18px; font-weight: 700;
+}
+
+/* Summary stats */
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat-box {
+  background: var(--surface); border-radius: 14px; padding: 11px 10px;
+  text-align: center; box-shadow: var(--shadow); border: 1px solid var(--line);
+}
+.stat-box.accent { background: var(--primary-soft); border-color: #b7e2dc; }
+.stat-num { font-size: 18px; font-weight: 800; color: var(--text); line-height: 1.25; word-break: break-all; }
+.stat-box.accent .stat-num { color: var(--primary-dark); }
+.stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; font-weight: 600; }
+
+/* View toggle */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.seg {
+  display: inline-flex; background: var(--surface-2); padding: 3px;
+  border-radius: 10px; border: 1px solid var(--line);
+}
+.seg button {
+  border: none; background: transparent; padding: 6px 12px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.seg button.active { background: #fff; color: var(--primary-dark); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+/* Buttons */
+.btn {
+  border: none; border-radius: 11px; padding: 10px 14px;
+  font-size: 14px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background 0.15s;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-whatsapp { background: #16a34a; color: #fff; }
+.btn-soft { background: var(--primary-soft); color: var(--primary-dark); }
+.btn-outline { background: #fff; color: var(--text); border: 1px solid var(--line); }
+.btn-danger { background: var(--red-soft); color: var(--red); }
+.btn-block { width: 100%; }
+.btn-sm { padding: 7px 10px; font-size: 13px; border-radius: 9px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-row > .btn { flex: 1 1 120px; }
+
+/* Session list */
+.session-item {
+  background: var(--surface); border-radius: 14px; padding: 13px;
+  margin-bottom: 10px; box-shadow: var(--shadow);
+  border: 1px solid var(--line); border-left: 5px solid var(--amber);
+}
+.session-item.status-taught { border-left-color: var(--green); }
+.session-item.status-missed { border-left-color: var(--red); background: #fffafa; }
+.session-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.session-date { font-size: 16px; font-weight: 800; }
+.session-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.session-fee { font-size: 15px; font-weight: 800; color: var(--primary-dark); text-align: right; white-space: nowrap; }
+.session-item.status-missed .session-fee { color: var(--muted); text-decoration: line-through; }
+.pill {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; margin-top: 4px;
+}
+.pill-taught { background: var(--green-soft); color: var(--green); }
+.pill-missed { background: var(--red-soft); color: var(--red); }
+.pill-pending { background: var(--amber-soft); color: var(--amber); }
+.session-note {
+  font-size: 12px; color: var(--muted); background: var(--surface-2);
+  padding: 5px 8px; border-radius: 8px; margin-top: 8px;
+}
+.session-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 7px; margin-top: 10px; }
+.act-btn {
+  border: 1px solid var(--line); background: #fff; color: var(--text);
+  border-radius: 10px; padding: 9px 6px; font-size: 13px; font-weight: 700;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+}
+.act-btn.active-taught { background: var(--green); color: #fff; border-color: var(--green); }
+.act-btn.active-missed { background: var(--red); color: #fff; border-color: var(--red); }
+.act-btn.edit { padding: 9px 12px; background: var(--surface-2); }
+
+/* Calendar grid */
+.cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-cell {
+  min-height: 52px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
+  padding: 4px; display: flex; flex-direction: column; align-items: center; cursor: pointer;
+}
+.cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+.cal-cell.today { border-color: var(--primary); background: var(--primary-soft); }
+.cal-day-num { font-size: 13px; font-weight: 700; }
+.cal-dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.taught { background: var(--green); }
+.dot.missed { background: var(--red); }
+.dot.pending { background: var(--amber); }
+
+/* Forms & Inputs */
+label.field-lbl { display: block; font-size: 13px; font-weight: 700; margin: 10px 0 4px; color: var(--text); }
+input[type=text], input[type=number], input[type=date], input[type=time], input[type=tel], select, textarea {
+  width: 100%; padding: 11px 12px; border-radius: 11px;
+  border: 1px solid var(--line); background: #fff; color: var(--text);
+  font-size: 15px; font-family: inherit; outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,0.12); }
+textarea.report-box {
+  min-height: 220px; font-size: 15px; line-height: 1.55;
+  background: #fafcfb; resize: vertical;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.switch-row:last-child { border-bottom: none; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip {
+  padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* Income chart */
+.kpi-hero {
+  background: linear-gradient(135deg, #0f766e 0%, #134e4a 100%);
+  color: #fff; border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+}
+.kpi-hero small { opacity: 0.85; font-size: 12px; font-weight: 600; }
+.kpi-hero .big-money { font-size: 30px; font-weight: 800; margin: 2px 0 10px; }
+.kpi-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; }
+.kpi-sub div strong { display: block; font-size: 18px; }
+
+.bar-chart {
+  display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px;
+  align-items: end; height: 155px; padding: 14px 2px 4px;
+}
+.bar-col {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  height: 100%; cursor: pointer;
+}
+.bar-fill {
+  width: 100%; max-width: 24px; min-height: 4px;
+  background: #b7e2dc; border-radius: 5px 5px 2px 2px;
+  transition: height 0.25s ease, background 0.15s;
+}
+.bar-col.has-val .bar-fill { background: var(--primary); }
+.bar-col.selected .bar-fill { background: var(--amber); }
+.bar-lbl { font-size: 10px; color: var(--muted); margin-top: 4px; font-weight: 700; }
+.bar-col.selected .bar-lbl { color: var(--amber); }
+
+.dist-row { margin-bottom: 10px; }
+.dist-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; font-weight: 600; }
+.dist-track { height: 9px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.dist-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+
+table.mini-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.mini-table th, table.mini-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+table.mini-table th { color: var(--muted); font-weight: 700; font-size: 12px; }
+table.mini-table td.num, table.mini-table th.num { text-align: right; }
+table.mini-table tr:last-child td { border-bottom: none; }
+
+/* Template item */
+.tpl-item {
+  border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px;
+  margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #fafcfb;
+}
+.tpl-item.off { opacity: 0.55; }
+
+/* Empty state */
+.empty-box { text-align: center; padding: 26px 12px; color: var(--muted); font-size: 14px; }
+
+/* Bottom Nav */
+nav.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+  background: #fff; border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -2px 12px rgba(0,0,0,0.05);
+}
+.nav-inner {
+  max-width: 520px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  height: var(--nav-h);
+}
+.nav-btn {
+  border: none; background: transparent; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.nav-btn svg { width: 22px; height: 22px; }
+.nav-btn.active { color: var(--primary); }
+
+/* Modal */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(15, 25, 23, 0.5);
+  display: none; align-items: flex-end; justify-content: center;
+  padding: 0;
+}
+.modal-backdrop.open { display: flex; }
+.modal-sheet {
+  width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+  background: #fff; border-radius: 20px 20px 0 0;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  animation: slideUp 0.2s ease;
+}
+@keyframes slideUp { from { transform: translateY(30px); opacity: 0.7; } to { transform: none; opacity: 1; } }
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+}
+.modal-head h3 { margin: 0; font-size: 17px; }
+.modal-close {
+  border: none; background: var(--surface-2); width: 32px; height: 32px;
+  border-radius: 50%; font-size: 18px; cursor: pointer; color: var(--text);
+}
+
+/* Toast */
+#toast {
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(14px);
+  background: #152220; color: #fff; padding: 10px 16px;
+  border-radius: 999px; font-size: 13px; font-weight: 700;
+  opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 120;
+  white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </div>
+      <div>
+        <h1>教班打卡與收益</h1>
+        <small>資料 100% 存於本機</small>
+      </div>
+    </div>
+    <span class="offline-pill">離線可用</span>
+  </header>
+
+  <main>
+    <!-- TAB 1: 打卡 -->
+    <section id="page-checkin" class="page active">
+      <div id="setupNotice" class="notice-bar hidden">
+        <span>初次使用：已預載示範範本（<b>上水班</b> / <b>週六班</b>），堂費及時間可到「設定」隨時修改。</span>
+        <button type="button" onclick="dismissNotice()" aria-label="關閉">×</button>
+      </div>
+
+      <div id="promptContainer"></div>
+
+      <div class="picker-row">
+        <button class="icon-btn" type="button" onclick="shiftMonth(-1)" aria-label="上個月">‹</button>
+        <div class="picker-label" id="monthLabel">2026年12月</div>
+        <button class="icon-btn" type="button" onclick="shiftMonth(1)" aria-label="下個月">›</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box accent">
+          <div class="stat-num" id="mEarned">HK$0</div>
+          <div class="stat-lbl">本月已賺</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="mTaughtCount">0 堂</div>
+          <div class="stat-lbl">有去教</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="mPendingMissed">0 / 0</div>
+          <div class="stat-lbl">待記 / 冇返</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="seg">
+          <button type="button" id="btnViewList" class="active" onclick="setViewMode('list')">清單</button>
+          <button type="button" id="btnViewCal" onclick="setViewMode('cal')">日曆</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openSessionModal()">＋ 加堂 / 補堂</button>
+      </div>
+
+      <div id="listView"></div>
+      <div id="calView" class="hidden"></div>
+    </section>
+
+    <!-- TAB 2: 月報 (每月 3 號) -->
+    <section id="page-report" class="page">
+      <div class="card">
+        <div class="card-title">
+          <span>每月 3 號訊息產生器</span>
+          <span class="tiny" id="reportHintDate"></span>
+        </div>
+        <div class="picker-row" style="margin-bottom:10px; box-shadow:none;">
+          <button class="icon-btn" type="button" onclick="shiftReportMonth(-1)">‹</button>
+          <div class="picker-label" id="reportMonthLabel">2026年11月</div>
+          <button class="icon-btn" type="button" onclick="shiftReportMonth(1)">›</button>
+        </div>
+        <div class="switch-row" style="padding-top:2px;">
+          <span style="font-size:13px;font-weight:600;">只列出「有去教 ✅」的堂數</span>
+          <input type="checkbox" id="chkOnlyTaught" checked onchange="renderReport()" style="width:20px;height:20px;">
+        </div>
+        <div class="switch-row">
+          <span style="font-size:13px;font-weight:600;">底部加上堂數及總收益</span>
+          <input type="checkbox" id="chkAddSummary" onchange="renderReport()" style="width:20px;height:20px;">
+        </div>
+        <div class="switch-row">
+          <span style="font-size:13px;font-weight:600;">地點與星期之間加空格</span>
+          <input type="checkbox" id="chkSpaceBeforeDay" checked onchange="renderReport()" style="width:20px;height:20px;">
+        </div>
+
+        <label class="field-lbl">篩選班別（可分開出上水班／其他班）</label>
+        <div id="reportLocChips" class="chip-row"></div>
+
+        <label class="field-lbl" for="reportText">訊息預覽（可直接手動修改）</label>
+        <textarea id="reportText" class="report-box" placeholder="此月份暫未有符合條件的課堂紀錄"></textarea>
+        <div class="tiny" id="reportStatsLine" style="margin:6px 0 12px;"></div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="copyReport()">一鍵複製訊息</button>
+          <button type="button" class="btn btn-whatsapp" onclick="sendWhatsApp()">WhatsApp 傳送</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-soft btn-sm" onclick="shareReportNative()">系統分享 (SMS / Signal / 電郵)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 收益 -->
+    <section id="page-income" class="page">
+      <div class="kpi-hero">
+        <small>歷年總收益（累計所有已教課堂）</small>
+        <div class="big-money" id="allTimeIncome">HK$0</div>
+        <div class="kpi-sub">
+          <div>
+            <small id="thisYearLbl">2026年收益</small>
+            <strong id="yearIncome">HK$0</strong>
+          </div>
+          <div>
+            <small>歷年已教 / 出席率</small>
+            <strong id="allTimeStats">0 堂 · —</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="picker-row">
+        <button class="icon-btn" type="button" onclick="shiftIncomeYear(-1)">‹</button>
+        <div class="picker-label" id="incomeYearLabel">2026年</div>
+        <button class="icon-btn" type="button" onclick="shiftIncomeYear(1)">›</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>每月收益柱狀圖</span>
+          <span class="tiny">點擊月份可跳轉</span>
+        </div>
+        <div id="monthBarChart" class="bar-chart"></div>
+        <div id="barDetail" class="muted" style="text-align:center;margin-top:8px;">點擊任何月份查看詳情</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>各班別收益分佈（所選年份）</span></div>
+        <div id="locDist"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>歷年總覽</span></div>
+        <div id="yearlyTable"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 設定 -->
+    <section id="page-settings" class="page">
+      <div class="card">
+        <div class="card-title">
+          <span>固定課程範本</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openTemplateModal()">＋ 新增範本</button>
+        </div>
+        <p class="tiny" style="margin-top:0;">系統會根據啟用中嘅範本自動產生每月課堂（唔會覆蓋你改過或刪咗嘅堂）。</p>
+        <div id="templateList"></div>
+        <button type="button" class="btn btn-soft btn-block btn-sm" style="margin-top:6px;" onclick="regenerateAroundNow()">立即按範本補齊本月及下月堂表</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>定期提醒鬧鐘（重要）</span></div>
+        <p class="tiny" style="margin-top:0;">
+          純 HTML 離線 APK 關閉後唔會喺背景自動響鬧鐘。<b>最穩陣係下載下方 <code>.ics</code> 檔案匯入手機日曆</b>，逢週五、週六同每月 3 號都會準時彈通知提醒你返嚟打卡／出月報！
+        </p>
+        <div class="grid-2">
+          <div>
+            <label class="field-lbl" for="setFriTime">週五打卡提醒</label>
+            <input type="time" id="setFriTime" onchange="saveSettings()">
+          </div>
+          <div>
+            <label class="field-lbl" for="setSatTime">週六打卡提醒</label>
+            <input type="time" id="setSatTime" onchange="saveSettings()">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-lbl" for="setReportDay">月報提醒日期（每月幾號）</label>
+            <input type="number" id="setReportDay" min="1" max="28" onchange="saveSettings()">
+          </div>
+          <div>
+            <label class="field-lbl" for="setReportTime">月報提醒時間</label>
+            <input type="time" id="setReportTime" onchange="saveSettings()">
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:12px;">
+          <button type="button" class="btn btn-primary" onclick="downloadICS()">下載定期鬧鐘 (.ics)</button>
+          <button type="button" class="btn btn-outline" onclick="testNotification()">測試通知</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>偏好設定</span></div>
+        <label class="field-lbl" for="setWaPhone">WhatsApp 預設接收號碼（可留空）</label>
+        <input type="tel" id="setWaPhone" placeholder="例如：85291234567（留空則由你自行揀對象）" onchange="saveSettings()">
+        <label class="field-lbl" for="setCurrency">貨幣符號</label>
+        <input type="text" id="setCurrency" maxlength="6" placeholder="HK$" onchange="saveSettings()">
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>本機資料備份與還原</span></div>
+        <p class="tiny" style="margin-top:0;">
+          所有資料只儲存喺你部電話。<b>換機、解除安裝 APK 或清除 App 資料前，記得先匯出備份！</b>
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportJSON()">匯出 JSON 備份</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openBackupTextModal('export')">複製備份文字</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="triggerImportFile()">由 JSON 檔還原</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openBackupTextModal('import')">貼上文字還原</button>
+        </div>
+        <input type="file" id="importFileInput" accept=".json,application/json,text/plain" class="hidden" onchange="handleImportFile(event)">
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="exportCSV()">匯出 CSV（Excel 可開）</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="askClearAll()">清空全部資料</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="bottom-nav">
+  <div class="nav-inner">
+    <button type="button" class="nav-btn active" data-tab="checkin" onclick="switchTab('checkin')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>打卡</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="report" onclick="switchTab('report')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>月報</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="income" onclick="switchTab('income')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>收益</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>設定</span>
+    </button>
+  </div>
+</nav>
+
+<!-- Session Modal -->
+<div id="sessionModal" class="modal-backdrop" onclick="backdropClose(event, 'sessionModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="sessionModalTitle">新增課堂</h3>
+      <button type="button" class="modal-close" onclick="closeModal('sessionModal')">×</button>
+    </div>
+    <input type="hidden" id="editSessionId">
+    <div class="grid-2">
+      <div>
+        <label class="field-lbl" for="sDate">日期</label>
+        <input type="date" id="sDate">
+      </div>
+      <div>
+        <label class="field-lbl" for="sTime">時間</label>
+        <input type="text" id="sTime" placeholder="例如 1800-1930">
+      </div>
+    </div>
+    <label class="field-lbl" for="sLocation">地點 / 班別</label>
+    <input type="text" id="sLocation" placeholder="例如 上水班">
+    <div class="grid-2">
+      <div>
+        <label class="field-lbl" for="sFee">該堂收益</label>
+        <input type="number" id="sFee" min="0" step="1" placeholder="450">
+      </div>
+      <div>
+        <label class="field-lbl" for="sStatus">狀態</label>
+        <select id="sStatus">
+          <option value="pending">待記錄</option>
+          <option value="taught">有去教 ✅</option>
+          <option value="missed">冇去到 ❌</option>
+        </select>
+      </div>
+    </div>
+    <label class="field-lbl" for="sNote">備註（可留空）</label>
+    <input type="text" id="sNote" placeholder="例如 代課、改時間、學生請假">
+    <div class="btn-row" style="margin-top:16px;">
+      <button type="button" class="btn btn-primary" onclick="saveSession()">儲存</button>
+      <button type="button" id="btnDeleteSession" class="btn btn-danger hidden" onclick="deleteEditingSession()">刪除呢堂</button>
+    </div>
+  </div>
+</div>
+
+<!-- Template Modal -->
+<div id="tplModal" class="modal-backdrop" onclick="backdropClose(event, 'tplModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="tplModalTitle">新增固定課程範本</h3>
+      <button type="button" class="modal-close" onclick="closeModal('tplModal')">×</button>
+    </div>
+    <input type="hidden" id="editTplId">
+    <label class="field-lbl" for="tLocation">地點 / 班別</label>
+    <input type="text" id="tLocation" placeholder="例如 上水班">
+    <div class="grid-2">
+      <div>
+        <label class="field-lbl" for="tWeekday">逢星期幾</label>
+        <select id="tWeekday">
+          <option value="5">星期五</option>
+          <option value="6">星期六</option>
+          <option value="0">星期日</option>
+          <option value="1">星期一</option>
+          <option value="2">星期二</option>
+          <option value="3">星期三</option>
+          <option value="4">星期四</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-lbl" for="tTime">時間</label>
+        <input type="text" id="tTime" placeholder="1800-1930">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label class="field-lbl" for="tFee">預設每堂收益</label>
+        <input type="number" id="tFee" min="0" step="1" placeholder="450">
+      </div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:10px;gap:8px;">
+        <input type="checkbox" id="tActive" checked style="width:20px;height:20px;">
+        <label for="tActive" style="font-weight:700;font-size:14px;">啟用範本</label>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:16px;">
+      <button type="button" class="btn btn-primary" onclick="saveTemplate()">儲存範本</button>
+      <button type="button" id="btnDeleteTpl" class="btn btn-danger hidden" onclick="deleteEditingTemplate()">刪除範本</button>
+    </div>
+  </div>
+</div>
+
+<!-- Backup Text / Fallback Modal -->
+<div id="textModal" class="modal-backdrop" onclick="backdropClose(event, 'textModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="textModalTitle">備份文字</h3>
+      <button type="button" class="modal-close" onclick="closeModal('textModal')">×</button>
+    </div>
+    <p class="tiny" id="textModalDesc" style="margin-top:0;"></p>
+    <textarea id="textModalArea" style="min-height:190px;font-family:monospace;font-size:12px;"></textarea>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" id="textModalPrimary" class="btn btn-primary"></button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('textModal')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal (WebView safe, no window.confirm) -->
+<div id="confirmModal" class="modal-backdrop" onclick="backdropClose(event, 'confirmModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="confirmTitle">確認操作</h3>
+      <button type="button" class="modal-close" onclick="closeModal('confirmModal')">×</button>
+    </div>
+    <p id="confirmBody" style="margin:8px 0 16px;font-size:14px;"></p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-outline" onclick="closeModal('confirmModal')">取消</button>
+      <button type="button" id="confirmOkBtn" class="btn btn-danger">確定</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  var STORAGE_KEY = 'teaching_tracker_offline_v1';
+  var WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  var WEEKDAYS_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
+
+  var now = new Date();
+  var state = loadState();
+  var viewYear = now.getFullYear();
+  var viewMonth = now.getMonth(); // 0-indexed
+  var viewMode = 'list';
+
+  // Default report month = previous month (since reports are sent on the 3rd)
+  var prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  var reportYear = prevMonthDate.getFullYear();
+  var reportMonth = prevMonthDate.getMonth();
+  var reportLocFilter = '__ALL__';
+
+  var incomeYear = now.getFullYear();
+  var selectedBarMonth = now.getMonth();
+  var confirmCallback = null;
+
+  function uid(prefix) {
+    return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtDateISO(y, m0, d) {
+    return y + '-' + pad2(m0 + 1) + '-' + pad2(d);
+  }
+
+  function parseISO(str) {
+    var p = (str || '').split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+
+  function fmtShortDM(iso) {
+    var d = parseISO(iso);
+    return d.getDate() + '/' + (d.getMonth() + 1);
+  }
+
+  function fmtWeekday(iso) {
+    return WEEKDAYS[parseISO(iso).getDay()];
+  }
+
+  function fmtMoney(n) {
+    var cur = (state.settings && state.settings.currency) || 'HK$';
+    var num = Math.round((Number(n) || 0) * 100) / 100;
+    return cur + num.toLocaleString('en-HK');
+  }
+
+  function defaultState() {
+    return {
+      version: 1,
+      noticeDismissed: false,
+      settings: {
+        friTime: '19:30',
+        satTime: '17:30',
+        reportDay: 3,
+        reportTime: '09:00',
+        whatsappPhone: '',
+        currency: 'HK$'
+      },
+      templates: [
+        { id: 'tpl_fri_ss', location: '上水班', weekday: 5, time: '1800-1930', fee: 450, active: true },
+        { id: 'tpl_sat_demo', location: '週六班', weekday: 6, time: '1530-1700', fee: 450, active: true }
+      ],
+      sessions: [],
+      skippedTemplateKeys: {}
+    };
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          var base = defaultState();
+          parsed.settings = Object.assign(base.settings, parsed.settings || {});
+          parsed.templates = Array.isArray(parsed.templates) ? parsed.templates : [];
+          parsed.sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+          parsed.skippedTemplateKeys = parsed.skippedTemplateKeys && typeof parsed.skippedTemplateKeys === 'object' ? parsed.skippedTemplateKeys : {};
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return defaultState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      toast('儲存失敗：本機空間可能已滿');
+    }
+  }
+
+  function ensureMonthGenerated(y, m0) {
+    var daysInMonth = new Date(y, m0 + 1, 0).getDate();
+    var added = 0;
+    for (var i = 0; i < state.templates.length; i++) {
+      var tpl = state.templates[i];
+      if (!tpl.active) continue;
+      for (var d = 1; d <= daysInMonth; d++) {
+        var dt = new Date(y, m0, d);
+        if (dt.getDay() !== Number(tpl.weekday)) continue;
+        var iso = fmtDateISO(y, m0, d);
+        var key = tpl.id + '|' + iso;
+        if (state.skippedTemplateKeys[key]) continue;
+        var exists = state.sessions.some(function(s) {
+          return (s.templateId === tpl.id && s.date === iso);
+        });
+        if (!exists) {
+          state.sessions.push({
+            id: uid('s'),
+            date: iso,
+            location: tpl.location,
+            time: tpl.time,
+            fee: Number(tpl.fee) || 0,
+            status: 'pending',
+            note: '',
+            templateId: tpl.id
+          });
+          added++;
+        }
+      }
+    }
+    if (added > 0) saveState();
+    return added;
+  }
+
+  function sortSessions(list) {
+    return list.slice().sort(function(a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.time || '').localeCompare(b.time || '');
+    });
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { el.classList.remove('show'); }, 2200);
+  }
+
+  function copyText(text, successMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function() {
+        toast(successMsg || '已複製');
+      }).catch(function() {
+        fallbackCopy(text, successMsg);
+      });
+    } else {
+      fallbackCopy(text, successMsg);
+    }
+  }
+
+  function fallbackCopy(text, successMsg) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      var ok = document.execCommand('copy');
+      toast(ok ? (successMsg || '已複製') : '請長按文字手動複製');
+    } catch (e) {
+      toast('請長按文字手動複製');
+    }
+    document.body.removeChild(ta);
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+  window.closeModal = function(id) {
+    document.getElementById(id).classList.remove('open');
+  };
+  window.backdropClose = function(e, id) {
+    if (e.target.id === id) window.closeModal(id);
+  };
+
+  function showConfirm(title, body, okLabel, onOk) {
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmBody').textContent = body;
+    document.getElementById('confirmOkBtn').textContent = okLabel || '確定';
+    confirmCallback = onOk;
+    openModal('confirmModal');
+  }
+  document.getElementById('confirmOkBtn').onclick = function() {
+    window.closeModal('confirmModal');
+    if (confirmCallback) {
+      var fn = confirmCallback;
+      confirmCallback = null;
+      fn();
+    }
+  };
+
+  window.switchTab = function(tab) {
+    var pages = ['checkin', 'report', 'income', 'settings'];
+    pages.forEach(function(p) {
+      document.getElementById('page-' + p).classList.toggle('active', p === tab);
+      document.querySelector('.nav-btn[data-tab="' + p + '"]').classList.toggle('active', p === tab);
+    });
+    if (tab === 'checkin') renderCheckin();
+    if (tab === 'report') renderReport();
+    if (tab === 'income') renderIncome();
+    if (tab === 'settings') renderSettings();
+    window.scrollTo(0, 0);
+  };
+
+  window.dismissNotice = function() {
+    state.noticeDismissed = true;
+    saveState();
+    document.getElementById('setupNotice').classList.add('hidden');
+  };
+
+  /* ---------- TAB 1: CHECKIN ---------- */
+  window.shiftMonth = function(delta) {
+    var d = new Date(viewYear, viewMonth + delta, 1);
+    viewYear = d.getFullYear();
+    viewMonth = d.getMonth();
+    ensureMonthGenerated(viewYear, viewMonth);
+    renderCheckin();
+  };
+
+  window.setViewMode = function(mode) {
+    viewMode = mode;
+    document.getElementById('btnViewList').classList.toggle('active', mode === 'list');
+    document.getElementById('btnViewCal').classList.toggle('active', mode === 'cal');
+    renderCheckin();
+  };
+
+  window.quickSetStatus = function(id, status) {
+    var s = state.sessions.find(function(x) { return x.id === id; });
+    if (!s) return;
+    s.status = s.status === status ? 'pending' : status;
+    saveState();
+    toast(s.status === 'taught' ? '已記低：有去教 ✅' : s.status === 'missed' ? '已記低：冇去到 ❌' : '已重設為待記錄');
+    renderCheckin();
+  };
+
+  function renderPromptCard() {
+    var container = document.getElementById('promptContainer');
+    var today = new Date();
+    var todayISO = fmtDateISO(today.getFullYear(), today.getMonth(), today.getDate());
+    var rDay = Number(state.settings.reportDay) || 3;
+    var html = '';
+
+    // Report day banner
+    if (today.getDate() === rDay) {
+      html += '<div class="card prompt-card" style="background:linear-gradient(135deg,#b45309,#92400e);">'
+        + '<span class="prompt-tag">每月 ' + rDay + ' 號提醒</span>'
+        + '<h2>係時候出上個月教班紀錄啦！</h2>'
+        + '<p>已經幫你排好指定格式，撳一下就可以複製或用 WhatsApp 傳送。</p>'
+        + '<div class="prompt-actions" style="grid-template-columns:1fr;">'
+        + '<button type="button" class="btn-big light" onclick="switchTab(\'report\')">去月報產生訊息 →</button>'
+        + '</div></div>';
+    }
+
+    // Find today's pending session first, else most recent past pending session
+    var todayPending = sortSessions(state.sessions.filter(function(s) {
+      return s.date === todayISO && s.status === 'pending';
+    }))[0];
+
+    var target = todayPending;
+    var tag = '今日打卡提醒';
+    if (!target) {
+      var pastPending = sortSessions(state.sessions.filter(function(s) {
+        return s.date < todayISO && s.status === 'pending';
+      }));
+      if (pastPending.length > 0) {
+        target = pastPending[pastPending.length - 1];
+        tag = '有堂數未記低（' + pastPending.length + ' 堂待記）';
+      }
+    }
+
+    if (target) {
+      html += '<div class="card prompt-card">'
+        + '<span class="prompt-tag">' + escHtml(tag) + '</span>'
+        + '<h2>' + fmtShortDM(target.date) + ' ' + escHtml(target.location) + ' ' + escHtml(target.time) + '</h2>'
+        + '<p>' + fmtWeekday(target.date) + ' · 堂費 ' + fmtMoney(target.fee) + ' — 你嗰日有冇去教班？</p>'
+        + '<div class="prompt-actions">'
+        + '<button type="button" class="btn-big taught" onclick="quickSetStatus(\'' + target.id + '\',\'taught\')">有去教 ✅</button>'
+        + '<button type="button" class="btn-big missed" onclick="quickSetStatus(\'' + target.id + '\',\'missed\')">冇去到 ❌</button>'
+        + '</div></div>';
+    }
+    container.innerHTML = html;
+  }
+
+  function renderCheckin() {
+    document.getElementById('setupNotice').classList.toggle('hidden', !!state.noticeDismissed);
+    document.getElementById('monthLabel').textContent = viewYear + '年' + (viewMonth + 1) + '月';
+    renderPromptCard();
+
+    var prefix = viewYear + '-' + pad2(viewMonth + 1) + '-';
+    var monthSessions = sortSessions(state.sessions.filter(function(s) {
+      return s.date.indexOf(prefix) === 0;
+    }));
+
+    var earned = 0, taughtCnt = 0, missedCnt = 0, pendingCnt = 0;
+    monthSessions.forEach(function(s) {
+      if (s.status === 'taught') { taughtCnt++; earned += Number(s.fee) || 0; }
+      else if (s.status === 'missed') { missedCnt++; }
+      else { pendingCnt++; }
+    });
+
+    document.getElementById('mEarned').textContent = fmtMoney(earned);
+    document.getElementById('mTaughtCount').textContent = taughtCnt + ' 堂';
+    document.getElementById('mPendingMissed').textContent = pendingCnt + ' / ' + missedCnt;
+
+    var listEl = document.getElementById('listView');
+    var calEl = document.getElementById('calView');
+
+    if (viewMode === 'list') {
+      listEl.classList.remove('hidden');
+      calEl.classList.add('hidden');
+      if (monthSessions.length === 0) {
+        listEl.innerHTML = '<div class="card empty-box">今個月暫時冇課堂紀錄。<br>你可以撳「＋ 加堂 / 補堂」，或者到「設定」加固定範本。</div>';
+      } else {
+        listEl.innerHTML = monthSessions.map(function(s) {
+          var pill = s.status === 'taught'
+            ? '<span class="pill pill-taught">有去教</span>'
+            : s.status === 'missed'
+            ? '<span class="pill pill-missed">冇去到</span>'
+            : '<span class="pill pill-pending">待記錄</span>';
+          return '<div class="session-item status-' + s.status + '">'
+            + '<div class="session-top">'
+            + '<div><div class="session-date">' + fmtShortDM(s.date) + ' ' + escHtml(s.location) + '</div>'
+            + '<div class="session-meta">' + escHtml(s.time) + ' · ' + fmtWeekday(s.date) + '</div>' + pill + '</div>'
+            + '<div class="session-fee">' + fmtMoney(s.fee) + '</div></div>'
+            + (s.note ? '<div class="session-note">' + escHtml(s.note) + '</div>' : '')
+            + '<div class="session-actions">'
+            + '<button type="button" class="act-btn ' + (s.status === 'taught' ? 'active-taught' : '') + '" onclick="quickSetStatus(\'' + s.id + '\',\'taught\')">✅ 有去教</button>'
+            + '<button type="button" class="act-btn ' + (s.status === 'missed' ? 'active-missed' : '') + '" onclick="quickSetStatus(\'' + s.id + '\',\'missed\')">❌ 冇去到</button>'
+            + '<button type="button" class="act-btn edit" onclick="openSessionModal(\'' + s.id + '\')">編輯</button>'
+            + '</div></div>';
+        }).join('');
+      }
+    } else {
+      listEl.classList.add('hidden');
+      calEl.classList.remove('hidden');
+      renderCalendar(monthSessions);
+    }
+  }
+
+  function renderCalendar(monthSessions) {
+    var firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var todayISO = fmtDateISO(now.getFullYear(), now.getMonth(), now.getDate());
+    var byDate = {};
+    monthSessions.forEach(function(s) {
+      if (!byDate[s.date]) byDate[s.date] = [];
+      byDate[s.date].push(s);
+    });
+
+    var html = '<div class="card"><div class="cal-weekdays">'
+      + WEEKDAYS_SHORT.map(function(w) { return '<div>' + w + '</div>'; }).join('')
+      + '</div><div class="cal-grid">';
+    for (var b = 0; b < firstDay; b++) html += '<div class="cal-cell empty"></div>';
+    for (var d = 1; d <= daysInMonth; d++) {
+      var iso = fmtDateISO(viewYear, viewMonth, d);
+      var items = byDate[iso] || [];
+      var dots = items.map(function(s) { return '<span class="dot ' + s.status + '"></span>'; }).join('');
+      html += '<div class="cal-cell ' + (iso === todayISO ? 'today' : '') + '" onclick="onCalDayTap(\'' + iso + '\')">'
+        + '<span class="cal-day-num">' + d + '</span>'
+        + '<div class="cal-dots">' + dots + '</div></div>';
+    }
+    html += '</div><div class="tiny" style="text-align:center;margin-top:10px;">綠點＝有去教 · 紅點＝冇去到 · 黃點＝待記錄（撳日期可編輯或加堂）</div></div>';
+    document.getElementById('calView').innerHTML = html;
+  }
+
+  window.onCalDayTap = function(iso) {
+    var found = state.sessions.filter(function(s) { return s.date === iso; });
+    if (found.length === 1) {
+      openSessionModal(found[0].id);
+    } else if (found.length === 0) {
+      openSessionModal(null, iso);
+    } else {
+      setViewMode('list');
+      toast(fmtShortDM(iso) + ' 有 ' + found.length + ' 堂，已切換至清單');
+    }
+  };
+
+  window.openSessionModal = function(id, presetDate) {
+    var isEdit = !!id;
+    document.getElementById('sessionModalTitle').textContent = isEdit ? '編輯課堂' : '新增課堂 / 補堂';
+    document.getElementById('btnDeleteSession').classList.toggle('hidden', !isEdit);
+    if (isEdit) {
+      var s = state.sessions.find(function(x) { return x.id === id; });
+      if (!s) return;
+      document.getElementById('editSessionId').value = s.id;
+      document.getElementById('sDate').value = s.date;
+      document.getElementById('sTime').value = s.time;
+      document.getElementById('sLocation').value = s.location;
+      document.getElementById('sFee').value = s.fee;
+      document.getElementById('sStatus').value = s.status;
+      document.getElementById('sNote').value = s.note || '';
+    } else {
+      var defDate = presetDate || fmtDateISO(viewYear, viewMonth, Math.min(now.getDate(), new Date(viewYear, viewMonth + 1, 0).getDate()));
+      var defTpl = state.templates[0] || { time: '1800-1930', location: '上水班', fee: 450 };
+      document.getElementById('editSessionId').value = '';
+      document.getElementById('sDate').value = defDate;
+      document.getElementById('sTime').value = defTpl.time;
+      document.getElementById('sLocation').value = defTpl.location;
+      document.getElementById('sFee').value = defTpl.fee;
+      document.getElementById('sStatus').value = 'taught';
+      document.getElementById('sNote').value = '';
+    }
+    openModal('sessionModal');
+  };
+
+  window.saveSession = function() {
+    var id = document.getElementById('editSessionId').value;
+    var date = document.getElementById('sDate').value;
+    var time = document.getElementById('sTime').value.trim();
+    var loc = document.getElementById('sLocation').value.trim();
+    var fee = Number(document.getElementById('sFee').value) || 0;
+    var status = document.getElementById('sStatus').value;
+    var note = document.getElementById('sNote').value.trim();
+    if (!date || !loc) { toast('請填寫日期及地點'); return; }
+    if (id) {
+      var s = state.sessions.find(function(x) { return x.id === id; });
+      if (s) {
+        s.date = date; s.time = time; s.location = loc;
+        s.fee = fee; s.status = status; s.note = note;
+      }
+    } else {
+      state.sessions.push({
+        id: uid('s'), date: date, time: time, location: loc,
+        fee: fee, status: status, note: note, templateId: null
+      });
+    }
+    saveState();
+    window.closeModal('sessionModal');
+    toast(id ? '已更新課堂' : '已新增課堂');
+    var pd = parseISO(date);
+    viewYear = pd.getFullYear();
+    viewMonth = pd.getMonth();
+    renderCheckin();
+  };
+
+  window.deleteEditingSession = function() {
+    var id = document.getElementById('editSessionId').value;
+    if (!id) return;
+    window.closeModal('sessionModal');
+    showConfirm('刪除課堂', '確定要刪除呢一堂紀錄？刪除後不會自動重新產生。', '刪除', function() {
+      var idx = state.sessions.findIndex(function(x) { return x.id === id; });
+      if (idx >= 0) {
+        var s = state.sessions[idx];
+        if (s.templateId) {
+          state.skippedTemplateKeys[s.templateId + '|' + s.date] = true;
+        }
+        state.sessions.splice(idx, 1);
+        saveState();
+        toast('已刪除呢堂');
+        renderCheckin();
+      }
+    });
+  };
+
+  /* ---------- TAB 2: REPORT ---------- */
+  window.shiftReportMonth = function(delta) {
+    var d = new Date(reportYear, reportMonth + delta, 1);
+    reportYear = d.getFullYear();
+    reportMonth = d.getMonth();
+    renderReport();
+  };
+
+  window.setReportLocFilter = function(loc) {
+    reportLocFilter = loc;
+    renderReport();
+  };
+
+  function renderReport() {
+    document.getElementById('reportMonthLabel').textContent = reportYear + '年' + (reportMonth + 1) + '月';
+    document.getElementById('reportHintDate').textContent = '預設每月 ' + (state.settings.reportDay || 3) + ' 號出';
+    var prefix = reportYear + '-' + pad2(reportMonth + 1) + '-';
+    var onlyTaught = document.getElementById('chkOnlyTaught').checked;
+    var addSummary = document.getElementById('chkAddSummary').checked;
+    var spaceDay = document.getElementById('chkSpaceBeforeDay').checked;
+
+    var monthAll = sortSessions(state.sessions.filter(function(s) {
+      return s.date.indexOf(prefix) === 0;
+    }));
+
+    // Location chips
+    var locSet = {};
+    monthAll.forEach(function(s) { if (s.location) locSet[s.location] = true; });
+    var locs = Object.keys(locSet);
+    if (reportLocFilter !== '__ALL__' && !locSet[reportLocFilter]) reportLocFilter = '__ALL__';
+    var chipHtml = '<button type="button" class="chip ' + (reportLocFilter === '__ALL__' ? 'active' : '') + '" onclick="setReportLocFilter(\'__ALL__\')">全部班別</button>';
+    locs.forEach(function(l) {
+      var safeArg = l.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      chipHtml += '<button type="button" class="chip ' + (reportLocFilter === l ? 'active' : '') + '" onclick="setReportLocFilter(\'' + safeArg + '\')">' + escHtml(l) + '</button>';
+    });
+    document.getElementById('reportLocChips').innerHTML = chipHtml;
+
+    var filtered = monthAll.filter(function(s) {
+      if (onlyTaught && s.status !== 'taught') return false;
+      if (reportLocFilter !== '__ALL__' && s.location !== reportLocFilter) return false;
+      return true;
+    });
+
+    var lines = filtered.map(function(s) {
+      var dm = fmtShortDM(s.date);
+      var wd = fmtWeekday(s.date);
+      return dm + ' ' + s.location + ' ' + (s.time || '') + (spaceDay ? ' ' : '') + wd;
+    });
+
+    var totalFee = filtered.reduce(function(sum, s) { return sum + (Number(s.fee) || 0); }, 0);
+    var text = lines.join('\n\n');
+    if (addSummary && filtered.length > 0) {
+      text += '\n\n共 ' + filtered.length + ' 堂，總收益：' + fmtMoney(totalFee);
+    }
+    document.getElementById('reportText').value = text;
+    document.getElementById('reportStatsLine').textContent = '共 ' + filtered.length + ' 堂 · 合計 ' + fmtMoney(totalFee);
+  }
+
+  window.copyReport = function() {
+    var text = document.getElementById('reportText').value;
+    if (!text.trim()) { toast('未有內容可以複製'); return; }
+    copyText(text, '已複製月報訊息 ✅');
+  };
+
+  window.sendWhatsApp = function() {
+    var text = document.getElementById('reportText').value;
+    if (!text.trim()) { toast('未有內容可以傳送'); return; }
+    var phone = (state.settings.whatsappPhone || '').replace(/[^\d]/g, '');
+    var url = 'https://wa.me/' + (phone ? phone : '') + '?text=' + encodeURIComponent(text);
+    window.open(url, '_blank');
+  };
+
+  window.shareReportNative = function() {
+    var text = document.getElementById('reportText').value;
+    if (!text.trim()) { toast('未有內容可以分享'); return; }
+    if (navigator.share) {
+      navigator.share({ title: (reportMonth + 1) + '月教班紀錄', text: text }).catch(function() {});
+    } else {
+      copyText(text, '此裝置不支援系統分享，已為你複製文字');
+    }
+  };
+
+  /* ---------- TAB 3: INCOME ---------- */
+  window.shiftIncomeYear = function(delta) {
+    incomeYear += delta;
+    renderIncome();
+  };
+
+  window.selectBarMonth = function(m0) {
+    selectedBarMonth = m0;
+    renderIncome();
+  };
+
+  window.jumpToMonth = function(y, m0) {
+    viewYear = y;
+    viewMonth = m0;
+    ensureMonthGenerated(y, m0);
+    window.switchTab('checkin');
+  };
+
+  function renderIncome() {
+    document.getElementById('incomeYearLabel').textContent = incomeYear + '年';
+    document.getElementById('thisYearLbl').textContent = incomeYear + '年收益';
+
+    var allTotal = 0, allTaught = 0, allMissed = 0;
+    var yearTotal = 0;
+    var monthTotals = [0,0,0,0,0,0,0,0,0,0,0,0];
+    var monthCounts = [0,0,0,0,0,0,0,0,0,0,0,0];
+    var locMap = {};
+    var yearMap = {};
+
+    state.sessions.forEach(function(s) {
+      var y = Number(s.date.slice(0, 4));
+      var m0 = Number(s.date.slice(5, 7)) - 1;
+      if (!yearMap[y]) yearMap[y] = { taught: 0, missed: 0, earned: 0 };
+      if (s.status === 'taught') {
+        var fee = Number(s.fee) || 0;
+        allTotal += fee;
+        allTaught++;
+        yearMap[y].taught++;
+        yearMap[y].earned += fee;
+        if (y === incomeYear) {
+          yearTotal += fee;
+          monthTotals[m0] += fee;
+          monthCounts[m0]++;
+          var loc = s.location || '未分類';
+          if (!locMap[loc]) locMap[loc] = { fee: 0, count: 0 };
+          locMap[loc].fee += fee;
+          locMap[loc].count++;
+        }
+      } else if (s.status === 'missed') {
+        allMissed++;
+        yearMap[y].missed++;
+      }
+    });
+
+    var denom = allTaught + allMissed;
+    var rateStr = denom > 0 ? Math.round((allTaught / denom) * 100) + '%' : '—';
+    document.getElementById('allTimeIncome').textContent = fmtMoney(allTotal);
+    document.getElementById('yearIncome').textContent = fmtMoney(yearTotal);
+    document.getElementById('allTimeStats').textContent = allTaught + ' 堂 · ' + rateStr;
+
+    // Bar chart
+    var maxVal = Math.max.apply(null, monthTotals.concat([1]));
+    var barHtml = monthTotals.map(function(val, m0) {
+      var pct = val > 0 ? Math.max(8, Math.round((val / maxVal) * 100)) : 4;
+      var cls = 'bar-col' + (val > 0 ? ' has-val' : '') + (m0 === selectedBarMonth ? ' selected' : '');
+      return '<div class="' + cls + '" onclick="selectBarMonth(' + m0 + ')">'
+        + '<div class="bar-fill" style="height:' + pct + '%;"></div>'
+        + '<div class="bar-lbl">' + (m0 + 1) + '月</div></div>';
+    }).join('');
+    document.getElementById('monthBarChart').innerHTML = barHtml;
+
+    var selVal = monthTotals[selectedBarMonth] || 0;
+    var selCnt = monthCounts[selectedBarMonth] || 0;
+    document.getElementById('barDetail').innerHTML = '<b>' + incomeYear + '年' + (selectedBarMonth + 1) + '月</b>：'
+      + selCnt + ' 堂 · ' + fmtMoney(selVal)
+      + ' <button type="button" class="btn btn-soft btn-sm" style="margin-left:6px;padding:4px 9px;" onclick="jumpToMonth(' + incomeYear + ',' + selectedBarMonth + ')">打開打卡表 →</button>';
+
+    // Location distribution
+    var locArr = Object.keys(locMap).map(function(k) { return { name: k, fee: locMap[k].fee, count: locMap[k].count }; })
+      .sort(function(a, b) { return b.fee - a.fee; });
+    if (locArr.length === 0) {
+      document.getElementById('locDist').innerHTML = '<div class="muted">呢一年暫未有已教課堂收益紀錄。</div>';
+    } else {
+      var baseSum = yearTotal || 1;
+      document.getElementById('locDist').innerHTML = locArr.map(function(item) {
+        var p = Math.round((item.fee / baseSum) * 100);
+        return '<div class="dist-row"><div class="dist-top"><span>' + escHtml(item.name) + '（' + item.count + ' 堂）</span><span>' + fmtMoney(item.fee) + ' · ' + p + '%</span></div>'
+          + '<div class="dist-track"><div class="dist-fill" style="width:' + p + '%;"></div></div></div>';
+      }).join('');
+    }
+
+    // Yearly table
+    var years = Object.keys(yearMap).map(Number).sort(function(a, b) { return b - a; });
+    if (years.length === 0) {
+      document.getElementById('yearlyTable').innerHTML = '<div class="muted">暫無資料。</div>';
+    } else {
+      var tHtml = '<table class="mini-table"><thead><tr><th>年份</th><th class="num">已教</th><th class="num">出席率</th><th class="num">總收益</th></tr></thead><tbody>';
+      years.forEach(function(y) {
+        var row = yearMap[y];
+        var d = row.taught + row.missed;
+        var r = d > 0 ? Math.round((row.taught / d) * 100) + '%' : '—';
+        tHtml += '<tr><td><b>' + y + '年</b></td><td class="num">' + row.taught + ' 堂</td><td class="num">' + r + '</td><td class="num"><b>' + fmtMoney(row.earned) + '</b></td></tr>';
+      });
+      tHtml += '</tbody></table>';
+      document.getElementById('yearlyTable').innerHTML = tHtml;
+    }
+  }
+
+  /* ---------- TAB 4: SETTINGS ---------- */
+  function renderSettings() {
+    document.getElementById('setFriTime').value = state.settings.friTime || '19:30';
+    document.getElementById('setSatTime').value = state.settings.satTime || '17:30';
+    document.getElementById('setReportDay').value = state.settings.reportDay || 3;
+    document.getElementById('setReportTime').value = state.settings.reportTime || '09:00';
+    document.getElementById('setWaPhone').value = state.settings.whatsappPhone || '';
+    document.getElementById('setCurrency').value = state.settings.currency || 'HK$';
+
+    var tList = document.getElementById('templateList');
+    if (state.templates.length === 0) {
+      tList.innerHTML = '<div class="muted" style="margin-bottom:8px;">暫未有固定範本。</div>';
+    } else {
+      tList.innerHTML = state.templates.map(function(t) {
+        return '<div class="tpl-item ' + (t.active ? '' : 'off') + '">'
+          + '<div><b>' + escHtml(t.location) + '</b>'
+          + '<div class="tiny">逢' + WEEKDAYS[Number(t.weekday)] + ' · ' + escHtml(t.time) + ' · ' + fmtMoney(t.fee) + (t.active ? '' : '（已停用）') + '</div></div>'
+          + '<button type="button" class="btn btn-outline btn-sm" onclick="openTemplateModal(\'' + t.id + '\')">編輯</button></div>';
+      }).join('');
+    }
+  }
+
+  window.saveSettings = function() {
+    state.settings.friTime = document.getElementById('setFriTime').value || '19:30';
+    state.settings.satTime = document.getElementById('setSatTime').value || '17:30';
+    var rd = parseInt(document.getElementById('setReportDay').value, 10);
+    state.settings.reportDay = (!isNaN(rd) && rd >= 1 && rd <= 28) ? rd : 3;
+    state.settings.reportTime = document.getElementById('setReportTime').value || '09:00';
+    state.settings.whatsappPhone = document.getElementById('setWaPhone').value.trim();
+    state.settings.currency = document.getElementById('setCurrency').value.trim() || 'HK$';
+    saveState();
+    toast('已儲存設定');
+  };
+
+  window.openTemplateModal = function(id) {
+    var isEdit = !!id;
+    document.getElementById('tplModalTitle').textContent = isEdit ? '編輯課程範本' : '新增固定課程範本';
+    document.getElementById('btnDeleteTpl').classList.toggle('hidden', !isEdit);
+    if (isEdit) {
+      var t = state.templates.find(function(x) { return x.id === id; });
+      if (!t) return;
+      document.getElementById('editTplId').value = t.id;
+      document.getElementById('tLocation').value = t.location;
+      document.getElementById('tWeekday').value = String(t.weekday);
+      document.getElementById('tTime').value = t.time;
+      document.getElementById('tFee').value = t.fee;
+      document.getElementById('tActive').checked = !!t.active;
+    } else {
+      document.getElementById('editTplId').value = '';
+      document.getElementById('tLocation').value = '';
+      document.getElementById('tWeekday').value = '5';
+      document.getElementById('tTime').value = '1800-1930';
+      document.getElementById('tFee').value = '450';
+      document.getElementById('tActive').checked = true;
+    }
+    openModal('tplModal');
+  };
+
+  window.saveTemplate = function() {
+    var id = document.getElementById('editTplId').value;
+    var loc = document.getElementById('tLocation').value.trim();
+    var weekday = Number(document.getElementById('tWeekday').value);
+    var time = document.getElementById('tTime').value.trim();
+    var fee = Number(document.getElementById('tFee').value) || 0;
+    var active = document.getElementById('tActive').checked;
+    if (!loc) { toast('請填寫地點 / 班別'); return; }
+    if (id) {
+      var t = state.templates.find(function(x) { return x.id === id; });
+      if (t) {
+        t.location = loc; t.weekday = weekday; t.time = time; t.fee = fee; t.active = active;
+        // Also update future pending sessions tied to this template
+        var todayISO = fmtDateISO(now.getFullYear(), now.getMonth(), now.getDate());
+        state.sessions.forEach(function(s) {
+          if (s.templateId === t.id && s.status === 'pending' && s.date >= todayISO) {
+            s.location = loc; s.time = time; s.fee = fee;
+          }
+        });
+      }
+    } else {
+      state.templates.push({ id: uid('tpl'), location: loc, weekday: weekday, time: time, fee: fee, active: active });
+    }
+    saveState();
+    window.closeModal('tplModal');
+    ensureMonthGenerated(viewYear, viewMonth);
+    renderSettings();
+    toast('已儲存範本（今日起待記堂數已同步更新）');
+  };
+
+  window.deleteEditingTemplate = function() {
+    var id = document.getElementById('editTplId').value;
+    if (!id) return;
+    window.closeModal('tplModal');
+    showConfirm('刪除範本', '只會刪除範本，已記錄嘅過往課堂唔會受影響。確定刪除？', '刪除', function() {
+      state.templates = state.templates.filter(function(t) { return t.id !== id; });
+      saveState();
+      renderSettings();
+      toast('已刪除範本');
+    });
+  };
+
+  window.regenerateAroundNow = function() {
+    var a = ensureMonthGenerated(now.getFullYear(), now.getMonth());
+    var nxt = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    var b = ensureMonthGenerated(nxt.getFullYear(), nxt.getMonth());
+    toast('已補齊 ' + (a + b) + ' 堂課堂');
+  };
+
+  /* ---------- ICS Calendar Export ---------- */
+  function nextWeekdayDate(targetDay) {
+    var d = new Date();
+    var diff = (targetDay - d.getDay() + 7) % 7;
+    d.setDate(d.getDate() + diff);
+    return d;
+  }
+
+  function icsStamp(d, hhmm) {
+    var p = (hhmm || '09:00').split(':');
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + 'T' + p[0] + p[1] + '00';
+  }
+
+  function buildICS() {
+    var fri = nextWeekdayDate(5);
+    var sat = nextWeekdayDate(6);
+    var rDay = Number(state.settings.reportDay) || 3;
+    var rep = new Date(now.getFullYear(), now.getMonth(), rDay);
+    if (rep < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+      rep = new Date(now.getFullYear(), now.getMonth() + 1, rDay);
+    }
+    var friStart = icsStamp(fri, state.settings.friTime);
+    var satStart = icsStamp(sat, state.settings.satTime);
+    var repStart = icsStamp(rep, state.settings.reportTime);
+
+    var lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//TeachingTracker//HK//ZH',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:teach-fri@local',
+      'DTSTAMP:' + friStart,
+      'DTSTART:' + friStart,
+      'DURATION:PT15M',
+      'RRULE:FREQ=WEEKLY;BYDAY=FR',
+      'SUMMARY:教班打卡提醒（星期五）',
+      'DESCRIPTION:記得打開「教班打卡」App 記低今日有冇去教班！',
+      'BEGIN:VALARM',
+      'TRIGGER:PT0M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:今日有冇去教班？',
+      'END:VALARM',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:teach-sat@local',
+      'DTSTAMP:' + satStart,
+      'DTSTART:' + satStart,
+      'DURATION:PT15M',
+      'RRULE:FREQ=WEEKLY;BYDAY=SA',
+      'SUMMARY:教班打卡提醒（星期六）',
+      'DESCRIPTION:記得打開「教班打卡」App 記低今日有冇去教班！',
+      'BEGIN:VALARM',
+      'TRIGGER:PT0M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:今日有冇去教班？',
+      'END:VALARM',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:teach-report@local',
+      'DTSTAMP:' + repStart,
+      'DTSTART:' + repStart,
+      'DURATION:PT15M',
+      'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + rDay,
+      'SUMMARY:出上月教班紀錄訊息',
+      'DESCRIPTION:打開「教班打卡」App「月報」分頁，一鍵複製或用 WhatsApp 傳送！',
+      'BEGIN:VALARM',
+      'TRIGGER:PT0M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:出上月教班紀錄訊息！',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    return lines.join('\r\n');
+  }
+
+  function downloadBlob(content, filename, mime) {
+    try {
+      var blob = new Blob([content], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function() {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 400);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  window.downloadICS = function() {
+    var ics = buildICS();
+    var ok = downloadBlob(ics, 'teaching-reminders.ics', 'text/calendar;charset=utf-8');
+    if (ok) toast('已下載 .ics，請撳開檔案匯入電話日曆');
+    else toast('未能直接下載，請用瀏覽器開啟此頁下載');
+  };
+
+  window.testNotification = function() {
+    if (!('Notification' in window)) {
+      toast('此 App 環境不支援網頁通知，建議用 .ics 日曆鬧鐘');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      new Notification('教班打卡提醒', { body: '測試成功！你今日有冇去教班？' });
+    } else {
+      Notification.requestPermission().then(function(p) {
+        if (p === 'granted') {
+          new Notification('教班打卡提醒', { body: '已開啟通知！' });
+        } else {
+          toast('通知權限被拒，建議用 .ics 日曆鬧鐘');
+        }
+      });
+    }
+  };
+
+  /* ---------- Backup & Restore ---------- */
+  window.exportJSON = function() {
+    var json = JSON.stringify(state, null, 2);
+    var fname = 'teaching-backup-' + fmtDateISO(now.getFullYear(), now.getMonth(), now.getDate()) + '.json';
+    var ok = downloadBlob(json, fname, 'application/json;charset=utf-8');
+    if (ok) toast('已匯出 JSON 備份（如 APK 冇反應可改撳「複製備份文字」）');
+    else openBackupTextModal('export');
+  };
+
+  window.exportCSV = function() {
+    var rows = [['日期', '星期', '地點/班別', '時間', '狀態', '收益', '備註']];
+    sortSessions(state.sessions).forEach(function(s) {
+      var stLabel = s.status === 'taught' ? '有去教' : s.status === 'missed' ? '冇去到' : '待記錄';
+      rows.push([s.date, fmtWeekday(s.date), s.location, s.time, stLabel, s.fee, s.note || '']);
+    });
+    var csv = '\uFEFF' + rows.map(function(r) {
+      return r.map(function(c) {
+        var str = String(c == null ? '' : c).replace(/"/g, '""');
+        return '"' + str + '"';
+      }).join(',');
+    }).join('\r\n');
+    var fname = 'teaching-records-' + fmtDateISO(now.getFullYear(), now.getMonth(), now.getDate()) + '.csv';
+    var ok = downloadBlob(csv, fname, 'text/csv;charset=utf-8');
+    if (ok) toast('已匯出 CSV（Excel 可開）');
+    else toast('未能下載檔案');
+  };
+
+  window.openBackupTextModal = function(mode) {
+    var area = document.getElementById('textModalArea');
+    var btn = document.getElementById('textModalPrimary');
+    if (mode === 'export') {
+      document.getElementById('textModalTitle').textContent = '複製備份文字';
+      document.getElementById('textModalDesc').textContent = '撳下方複製，貼落手機備忘錄／Google Keep／WhatsApp 自己對話保存最穩陣。';
+      area.value = JSON.stringify(state);
+      area.readOnly = true;
+      btn.textContent = '一鍵複製備份';
+      btn.onclick = function() { copyText(area.value, '已複製備份文字 ✅'); };
+    } else {
+      document.getElementById('textModalTitle').textContent = '貼上備份文字還原';
+      document.getElementById('textModalDesc').textContent = '將之前保存嘅 JSON 備份文字貼喺下面，撳「還原資料」（會覆蓋現有紀錄）。';
+      area.value = '';
+      area.readOnly = false;
+      btn.textContent = '還原資料';
+      btn.onclick = function() { applyImportedJSON(area.value); };
+    }
+    openModal('textModal');
+  };
+
+  window.triggerImportFile = function() {
+    document.getElementById('importFileInput').value = '';
+    document.getElementById('importFileInput').click();
+  };
+
+  window.handleImportFile = function(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) { applyImportedJSON(ev.target.result); };
+    reader.readAsText(file);
+  };
+
+  function applyImportedJSON(raw) {
+    try {
+      var parsed = JSON.parse((raw || '').trim());
+      if (!parsed || !Array.isArray(parsed.sessions)) {
+        toast('格式不正確：搵唔到 sessions 紀錄');
+        return;
+      }
+      var base = defaultState();
+      state = {
+        version: 1,
+        noticeDismissed: true,
+        settings: Object.assign(base.settings, parsed.settings || {}),
+        templates: Array.isArray(parsed.templates) ? parsed.templates : [],
+        sessions: parsed.sessions,
+        skippedTemplateKeys: parsed.skippedTemplateKeys && typeof parsed.skippedTemplateKeys === 'object' ? parsed.skippedTemplateKeys : {}
+      };
+      saveState();
+      window.closeModal('textModal');
+      renderSettings();
+      toast('成功還原 ' + state.sessions.length + ' 堂紀錄 ✅');
+    } catch (e) {
+      toast('還原失敗：JSON 文字格式有誤');
+    }
+  }
+
+  window.askClearAll = function() {
+    showConfirm('清空全部資料', '確定要永久清除所有教班紀錄、收益及範本？建議先匯出備份！', '確定清空', function() {
+      state = defaultState();
+      state.templates = [];
+      state.noticeDismissed = true;
+      saveState();
+      renderSettings();
+      toast('已清空所有本機資料');
+    });
+  };
+
+  /* ---------- Init ---------- */
+  ensureMonthGenerated(viewYear, viewMonth);
+  renderCheckin();
+})();
+</script>
+</body>
+</html>
