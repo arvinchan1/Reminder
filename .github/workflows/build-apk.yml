@@ -368,12 +368,13 @@ jobs:
           let s = fs.readFileSync('www/index.html', 'utf8').replace(/\r\n/g, '\n');
 
           function mustReplace(target, replacement, label) {
+            const replacer = typeof replacement === 'function' ? replacement : () => replacement;
             if (typeof target === 'string') {
               if (!s.includes(target)) throw new Error('Patch failed: ' + label);
-              s = s.replace(target, replacement);
+              s = s.replace(target, replacer);
             } else {
               if (!target.test(s)) throw new Error('Patch failed: ' + label);
-              s = s.replace(target, replacement);
+              s = s.replace(target, replacer);
             }
             console.log('Patched:', label);
           }
@@ -386,8 +387,8 @@ jobs:
             );
           }
           mustReplace('地點與星期之間加空格', '時間與星期之間加空格', 'report label');
-          s = s.replaceAll('env(safe-area-inset-top, 0px)', 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))');
-          s = s.replaceAll('env(safe-area-inset-bottom, 0px)', 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))');
+          s = s.replaceAll('env(safe-area-inset-top, 0px)', () => 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))');
+          s = s.replaceAll('env(safe-area-inset-bottom, 0px)', () => 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))');
 
           mustReplace(
             /<div class="card-title"><span>定期提醒鬧鐘（重要）<\/span><\/div>[\s\S]*?id="setSatTime"[\s\S]*?<\/div>\s*<\/div>/,
@@ -404,7 +405,7 @@ jobs:
 
           mustReplace(
             /(<label for="tActive"[^>]*>啟用範本<\/label>\s*<\/div>\s*<\/div>)/,
-            '$1\n    <div class="grid-2" style="margin-top:4px;padding-top:10px;border-top:1px dashed var(--line);">\n' +
+            (match) => match + '\n    <div class="grid-2" style="margin-top:4px;padding-top:10px;border-top:1px dashed var(--line);">\n' +
             '      <div style="display:flex;align-items:center;gap:8px;padding-top:20px;">\n' +
             '        <input type="checkbox" id="tRemindEnabled" checked style="width:20px;height:20px;">\n' +
             '        <label for="tRemindEnabled" style="font-weight:700;font-size:14px;">開啟此班鬧鐘</label>\n' +
@@ -430,12 +431,12 @@ jobs:
 
           mustReplace(
             /function renderSettings\(\) \{[\s\S]*?(?=window\.regenerateAroundNow = function)/,
-            fs.readFileSync('_funcs.js', 'utf8') + '\n  ',
+            () => fs.readFileSync('_funcs.js', 'utf8') + '\n  ',
             'settings & template functions'
           );
           mustReplace(
             /function buildICS\(\) \{[\s\S]*?(?=function downloadBlob\()/,
-            fs.readFileSync('_ics.js', 'utf8') + '\n  ',
+            () => fs.readFileSync('_ics.js', 'utf8') + '\n  ',
             'buildICS'
           );
           mustReplace(
@@ -450,7 +451,7 @@ jobs:
           );
           mustReplace(
             '/* ---------- Init ---------- */',
-            fs.readFileSync('_inject.js', 'utf8') + '\n  /* ---------- Init ---------- */',
+            () => fs.readFileSync('_inject.js', 'utf8') + '\n  /* ---------- Init ---------- */',
             'native notifications'
           );
 
@@ -478,7 +479,7 @@ jobs:
             if (!m.includes(p)) {
               m = m.replace(
                 '<application',
-                `<uses-permission android:name="${p}" />\n    <application`
+                () => `<uses-permission android:name="${p}" />\n    <application`
               );
             }
           }
