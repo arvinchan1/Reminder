@@ -23,147 +23,442 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Prepare web files and apply native notification patch
+      - name: Prepare web files and apply unlimited alarms patch
         run: |
           mkdir -p www
           cp index.html www/index.html
+
+          cat << 'FEOF' > _funcs.js
+          function parseEndTime(str) {
+            var m = String(str || '').match(/(\d{1,2}):?(\d{2})\s*$/);
+            if (!m) return '';
+            var h = parseInt(m[1], 10);
+            var min = parseInt(m[2], 10);
+            if (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return '';
+            return pad2(h) + ':' + pad2(min);
+          }
+
+          function getTplRemindTime(t) {
+            if (t && /^\d{2}:\d{2}$/.test(t.remindTime || '')) return t.remindTime;
+            if (t && t.id === 'tpl_fri_ss' && state.settings.friTime) return state.settings.friTime;
+            if (t && t.id === 'tpl_sat_demo' && state.settings.satTime) return state.settings.satTime;
+            return parseEndTime(t && t.time) || '19:30';
+          }
+
+          function isTplRemindOn(t) {
+            return !!(t && t.active && t.remindEnabled !== false);
+          }
+
+          function updateAlarmSummary() {
+            var el = document.getElementById('alarmSummary');
+            if (!el) return;
+            var cnt = state.templates.filter(isTplRemindOn).length;
+            var rDay = Number(state.settings.reportDay) || 3;
+            var rTime = state.settings.reportTime || '09:00';
+            el.textContent = '現時已啟用：' + cnt + ' 個班別鬧鐘 ＋ 1 個月報鬧鐘（每月 ' + rDay + ' 號 ' + rTime + '）';
+          }
+
+          function renderSettings() {
+            document.getElementById('setReportDay').value = state.settings.reportDay || 3;
+            document.getElementById('setReportTime').value = state.settings.reportTime || '09:00';
+            document.getElementById('setWaPhone').value = state.settings.whatsappPhone || '';
+            document.getElementById('setCurrency').value = state.settings.currency || 'HK$';
+            updateAlarmSummary();
+
+            var tList = document.getElementById('templateList');
+            if (state.templates.length === 0) {
+              tList.innerHTML = '<div class="muted" style="margin-bottom:8px;">暫未有固定範本。</div>';
+            } else {
+              tList.innerHTML = state.templates.map(function(t) {
+                var alarmTxt = isTplRemindOn(t)
+                  ? ' · 鬧鐘 ' + escHtml(getTplRemindTime(t))
+                  : ' · 鬧鐘關閉';
+                return '<div class="tpl-item ' + (t.active ? '' : 'off') + '">'
+                  + '<div><b>' + escHtml(t.location) + '</b>'
+                  + '<div class="tiny">逢' + WEEKDAYS[Number(t.weekday)] + ' · ' + escHtml(t.time) + ' · ' + fmtMoney(t.fee) + alarmTxt + (t.active ? '' : '（已停用）') + '</div></div>'
+                  + '<button type="button" class="btn btn-outline btn-sm" onclick="openTemplateModal(\'' + t.id + '\')">編輯</button></div>';
+              }).join('');
+            }
+          }
+
+          window.saveSettings = function() {
+            var rd = parseInt(document.getElementById('setReportDay').value, 10);
+            state.settings.reportDay = (!isNaN(rd) && rd >= 1 && rd <= 28) ? rd : 3;
+            state.settings.reportTime = document.getElementById('setReportTime').value || '09:00';
+            state.settings.whatsappPhone = document.getElementById('setWaPhone').value.trim();
+            state.settings.currency = document.getElementById('setCurrency').value.trim() || 'HK$';
+            saveState();
+            updateAlarmSummary();
+            syncNativeReminders(false, false);
+            toast('已儲存設定');
+          };
+
+          window.openTemplateModal = function(id) {
+            var isEdit = !!id;
+            document.getElementById('tplModalTitle').textContent = isEdit ? '編輯課程範本' : '新增固定課程範本';
+            document.getElementById('btnDeleteTpl').classList.toggle('hidden', !isEdit);
+            var remEl = document.getElementById('tRemindTime');
+            if (isEdit) {
+              var t = state.templates.find(function(x) { return x.id === id; });
+              if (!t) return;
+              document.getElementById('editTplId').value = t.id;
+              document.getElementById('tLocation').value = t.location;
+              document.getElementById('tWeekday').value = String(t.weekday);
+              document.getElementById('tTime').value = t.time;
+              document.getElementById('tFee').value = t.fee;
+              document.getElementById('tActive').checked = !!t.active;
+              document.getElementById('tRemindEnabled').checked = t.remindEnabled !== false;
+              remEl.value = getTplRemindTime(t);
+              remEl.dataset.manual = '1';
+            } else {
+              document.getElementById('editTplId').value = '';
+              document.getElementById('tLocation').value = '';
+              document.getElementById('tWeekday').value = '5';
+              document.getElementById('tTime').value = '1800-1930';
+              document.getElementById('tFee').value = '450';
+              document.getElementById('tActive').checked = true;
+              document.getElementById('tRemindEnabled').checked = true;
+              remEl.value = '19:30';
+              remEl.dataset.manual = '';
+            }
+            openModal('tplModal');
+          };
+
+          window.saveTemplate = function() {
+            var id = document.getElementById('editTplId').value;
+            var loc = document.getElementById('tLocation').value.trim();
+            var weekday = Number(document.getElementById('tWeekday').value);
+            var time = document.getElementById('tTime').value.trim();
+            var fee = Number(document.getElementById('tFee').value) || 0;
+            var active = document.getElementById('tActive').checked;
+            var remindEnabled = document.getElementById('tRemindEnabled').checked;
+            var remindTime = document.getElementById('tRemindTime').value || parseEndTime(time) || '19:30';
+            if (!loc) { toast('請填寫地點 / 班別'); return; }
+            if (id) {
+              var t = state.templates.find(function(x) { return x.id === id; });
+              if (t) {
+                t.location = loc; t.weekday = weekday; t.time = time; t.fee = fee; t.active = active;
+                t.remindEnabled = remindEnabled; t.remindTime = remindTime;
+                var todayISO = fmtDateISO(now.getFullYear(), now.getMonth(), now.getDate());
+                state.sessions.forEach(function(s) {
+                  if (s.templateId === t.id && s.status === 'pending' && s.date >= todayISO) {
+                    s.location = loc; s.time = time; s.fee = fee;
+                  }
+                });
+              }
+            } else {
+              state.templates.push({
+                id: uid('tpl'), location: loc, weekday: weekday, time: time, fee: fee,
+                active: active, remindEnabled: remindEnabled, remindTime: remindTime
+              });
+            }
+            saveState();
+            window.closeModal('tplModal');
+            ensureMonthGenerated(viewYear, viewMonth);
+            renderSettings();
+            syncNativeReminders(active && remindEnabled, false);
+            toast('已儲存範本及鬧鐘設定');
+          };
+
+          window.deleteEditingTemplate = function() {
+            var id = document.getElementById('editTplId').value;
+            if (!id) return;
+            window.closeModal('tplModal');
+            showConfirm('刪除範本', '只會刪除範本同佢嘅鬧鐘，已記錄嘅過往課堂唔會受影響。確定刪除？', '刪除', function() {
+              state.templates = state.templates.filter(function(t) { return t.id !== id; });
+              saveState();
+              renderSettings();
+              syncNativeReminders(false, false);
+              toast('已刪除範本及對應鬧鐘');
+            });
+          };
+          FEOF
+
+          cat << 'IEOF' > _ics.js
+          function buildICS() {
+            var ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+            var lines = [
+              'BEGIN:VCALENDAR',
+              'VERSION:2.0',
+              'PRODID:-//TeachingTracker//HK//ZH',
+              'CALSCALE:GREGORIAN'
+            ];
+            state.templates.filter(isTplRemindOn).forEach(function(t) {
+              var wd = Number(t.weekday);
+              var dt = nextWeekdayDate(wd);
+              var start = icsStamp(dt, getTplRemindTime(t));
+              var locClean = String(t.location || '教班').replace(/[\r\n]/g, ' ');
+              lines.push(
+                'BEGIN:VEVENT',
+                'UID:teach-' + String(t.id).replace(/[^a-zA-Z0-9_-]/g, '') + '@local',
+                'DTSTAMP:' + start,
+                'DTSTART:' + start,
+                'DURATION:PT15M',
+                'RRULE:FREQ=WEEKLY;BYDAY=' + (ICS_DAYS[wd] || 'FR'),
+                'SUMMARY:教班打卡提醒：' + locClean,
+                'DESCRIPTION:記得打開「教班打卡」App 記低今日有冇去教班！',
+                'BEGIN:VALARM',
+                'TRIGGER:PT0M',
+                'ACTION:DISPLAY',
+                'DESCRIPTION:今日有冇去教班？',
+                'END:VALARM',
+                'END:VEVENT'
+              );
+            });
+            var rDay = Number(state.settings.reportDay) || 3;
+            var rep = new Date(now.getFullYear(), now.getMonth(), rDay);
+            if (rep < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+              rep = new Date(now.getFullYear(), now.getMonth() + 1, rDay);
+            }
+            var repStart = icsStamp(rep, state.settings.reportTime);
+            lines.push(
+              'BEGIN:VEVENT',
+              'UID:teach-report@local',
+              'DTSTAMP:' + repStart,
+              'DTSTART:' + repStart,
+              'DURATION:PT15M',
+              'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + rDay,
+              'SUMMARY:出上月教班紀錄訊息',
+              'DESCRIPTION:打開「教班打卡」App「月報」分頁，一鍵複製或用 WhatsApp 傳送！',
+              'BEGIN:VALARM',
+              'TRIGGER:PT0M',
+              'ACTION:DISPLAY',
+              'DESCRIPTION:出上月教班紀錄訊息！',
+              'END:VALARM',
+              'END:VEVENT',
+              'END:VCALENDAR'
+            );
+            return lines.join('\r\n');
+          }
+          IEOF
+
+          cat << 'JSEOF' > _inject.js
+          /* ---------- Native Unlimited Local Notifications ---------- */
+          function getLN() {
+            return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+          }
+          function parseHHMM(str, defH, defM) {
+            var p = String(str || '').split(':');
+            var h = parseInt(p[0], 10);
+            var m = parseInt(p[1], 10);
+            return { h: isNaN(h) ? defH : h, m: isNaN(m) ? defM : m };
+          }
+          function ensureChannel(ln) {
+            if (!ln || !ln.createChannel) return Promise.resolve();
+            return ln.createChannel({
+              id: 'teaching_reminders',
+              name: '教班提醒',
+              description: '各班別打卡及每月月報提醒',
+              importance: 4,
+              visibility: 1
+            }).catch(function() {});
+          }
+          function scheduleRecurring(ln, showToast) {
+            var rep = parseHHMM(state.settings.reportTime, 9, 0);
+            var rDay = Number(state.settings.reportDay) || 3;
+            var activeTpls = state.templates.filter(isTplRemindOn);
+            var items = [];
+            activeTpls.forEach(function(t, idx) {
+              var hm = parseHHMM(getTplRemindTime(t), 19, 30);
+              var wd = Number(t.weekday);
+              items.push({
+                id: 1000 + idx,
+                title: '教班打卡提醒：' + t.location,
+                body: '（' + WEEKDAYS[wd] + (t.time ? ' ' + t.time : '') + '）記得打開 App 記低今日有冇去教班！',
+                channelId: 'teaching_reminders',
+                schedule: { on: { weekday: wd + 1, hour: hm.h, minute: hm.m }, allowWhileIdle: true }
+              });
+            });
+            items.push({
+              id: 103,
+              title: '出上月教班紀錄訊息',
+              body: '打開「月報」分頁，一鍵複製或用 WhatsApp 傳送！',
+              channelId: 'teaching_reminders',
+              schedule: { on: { day: rDay, hour: rep.h, minute: rep.m }, allowWhileIdle: true }
+            });
+            return ensureChannel(ln)
+              .then(function() {
+                return ln.getPending().catch(function() { return { notifications: [] }; });
+              })
+              .then(function(pending) {
+                var cancelMap = { 101: true, 102: true, 103: true };
+                var list = (pending && pending.notifications) || [];
+                list.forEach(function(n) {
+                  if (n && n.id !== 999) cancelMap[n.id] = true;
+                });
+                var toCancel = Object.keys(cancelMap).map(function(k) { return { id: Number(k) }; });
+                return ln.cancel({ notifications: toCancel }).catch(function() {});
+              })
+              .then(function() {
+                return ln.schedule({ notifications: items });
+              })
+              .then(function() {
+                if (showToast) toast('已同步 ' + activeTpls.length + ' 個班別鬧鐘 ＋ 1 個月報鬧鐘');
+              })
+              .catch(function() {
+                if (showToast) toast('排程通知失敗，請檢查手機「鬧鐘及提醒」權限');
+              });
+          }
+          function syncNativeReminders(askPerm, showToast) {
+            var ln = getLN();
+            if (!ln) {
+              if (showToast) toast('此環境不支援原生通知，可改下載 .ics 匯入日曆');
+              return Promise.resolve(false);
+            }
+            var p = askPerm ? ln.requestPermissions() : ln.checkPermissions();
+            return p.then(function(res) {
+              if (res && res.display === 'granted') {
+                return scheduleRecurring(ln, showToast).then(function() { return true; });
+              }
+              if (showToast) toast('請先喺手機設定開啟呢個 App 嘅通知權限');
+              return false;
+            }).catch(function() { return false; });
+          }
+          window.syncNativeReminders = syncNativeReminders;
+          var origTestNotification = window.testNotification;
+          window.testNotification = function() {
+            var ln = getLN();
+            if (!ln) {
+              if (origTestNotification) origTestNotification();
+              return;
+            }
+            ln.requestPermissions().then(function(res) {
+              if (!res || res.display !== 'granted') {
+                toast('通知權限未開啟，請到手機設定允許通知');
+                return;
+              }
+              scheduleRecurring(ln, false)
+                .then(function() {
+                  return ln.schedule({
+                    notifications: [{
+                      id: 999,
+                      title: '教班打卡提醒',
+                      body: '測試成功！你今日有冇去教班？',
+                      channelId: 'teaching_reminders',
+                      schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true }
+                    }]
+                  });
+                })
+                .then(function() {
+                  toast('測試通知將於 3 秒後彈出，並已同步全部鬧鐘');
+                })
+                .catch(function() {
+                  toast('測試通知失敗，請檢查手機通知及鬧鐘權限');
+                });
+            }).catch(function() {
+              toast('未能請求通知權限');
+            });
+          };
+          var tTimeEl = document.getElementById('tTime');
+          var tRemEl = document.getElementById('tRemindTime');
+          if (tTimeEl && tRemEl) {
+            tRemEl.addEventListener('input', function() { tRemEl.dataset.manual = '1'; });
+            tTimeEl.addEventListener('change', function() {
+              if (!document.getElementById('editTplId').value && tRemEl.dataset.manual !== '1') {
+                var end = parseEndTime(tTimeEl.value);
+                if (end) tRemEl.value = end;
+              }
+            });
+          }
+          setTimeout(function() { syncNativeReminders(false, false); }, 1500);
+          JSEOF
+
           node << 'EOF'
           const fs = require('fs');
-          let s = fs.readFileSync('www/index.html', 'utf8');
+          let s = fs.readFileSync('www/index.html', 'utf8').replace(/\r\n/g, '\n');
+
+          function mustReplace(target, replacement, label) {
+            if (typeof target === 'string') {
+              if (!s.includes(target)) throw new Error('Patch failed: ' + label);
+              s = s.replace(target, replacement);
+            } else {
+              if (!target.test(s)) throw new Error('Patch failed: ' + label);
+              s = s.replace(target, replacement);
+            }
+            console.log('Patched:', label);
+          }
+
           if (!s.includes('window.renderReport')) {
-            s = s.replace(
+            mustReplace(
               '/* ---------- Init ---------- */',
-              'window.renderReport = renderReport;\n  /* ---------- Init ---------- */'
+              'window.renderReport = renderReport;\n  /* ---------- Init ---------- */',
+              'renderReport'
             );
           }
-          s = s.replace('地點與星期之間加空格', '時間與星期之間加空格');
+          mustReplace('地點與星期之間加空格', '時間與星期之間加空格', 'report label');
           s = s.replaceAll('env(safe-area-inset-top, 0px)', 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))');
           s = s.replaceAll('env(safe-area-inset-bottom, 0px)', 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))');
 
-          const nativeJs = `
-            /* ---------- Native Local Notifications ---------- */
-            function getLN() {
-              return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-            }
-            function parseHHMM(str, defH, defM) {
-              var p = String(str || '').split(':');
-              var h = parseInt(p[0], 10);
-              var m = parseInt(p[1], 10);
-              return { h: isNaN(h) ? defH : h, m: isNaN(m) ? defM : m };
-            }
-            function ensureChannel(ln) {
-              if (!ln || !ln.createChannel) return Promise.resolve();
-              return ln.createChannel({
-                id: 'teaching_reminders',
-                name: '教班提醒',
-                description: '週五、週六打卡及每月月報提醒',
-                importance: 4,
-                visibility: 1
-              }).catch(function() {});
-            }
-            function scheduleRecurring(ln, showToast) {
-              var fri = parseHHMM(state.settings.friTime, 19, 30);
-              var sat = parseHHMM(state.settings.satTime, 17, 30);
-              var rep = parseHHMM(state.settings.reportTime, 9, 0);
-              var rDay = Number(state.settings.reportDay) || 3;
-              var ids = [{ id: 101 }, { id: 102 }, { id: 103 }];
-              return ensureChannel(ln)
-                .then(function() { return ln.cancel({ notifications: ids }).catch(function() {}); })
-                .then(function() {
-                  return ln.schedule({
-                    notifications: [
-                      {
-                        id: 101,
-                        title: '教班打卡提醒（星期五）',
-                        body: '記得打開 App 記低今日有冇去教班！',
-                        channelId: 'teaching_reminders',
-                        schedule: { on: { weekday: 6, hour: fri.h, minute: fri.m }, allowWhileIdle: true }
-                      },
-                      {
-                        id: 102,
-                        title: '教班打卡提醒（星期六）',
-                        body: '記得打開 App 記低今日有冇去教班！',
-                        channelId: 'teaching_reminders',
-                        schedule: { on: { weekday: 7, hour: sat.h, minute: sat.m }, allowWhileIdle: true }
-                      },
-                      {
-                        id: 103,
-                        title: '出上月教班紀錄訊息',
-                        body: '打開「月報」分頁，一鍵複製或用 WhatsApp 傳送！',
-                        channelId: 'teaching_reminders',
-                        schedule: { on: { day: rDay, hour: rep.h, minute: rep.m }, allowWhileIdle: true }
-                      }
-                    ]
-                  });
-                })
-                .then(function() {
-                  if (showToast) toast('已排程每週及每月原生通知');
-                })
-                .catch(function() {
-                  if (showToast) toast('排程通知失敗，請檢查手機「鬧鐘及提醒」權限');
-                });
-            }
-            function syncNativeReminders(askPerm, showToast) {
-              var ln = getLN();
-              if (!ln) return Promise.resolve(false);
-              var p = askPerm ? ln.requestPermissions() : ln.checkPermissions();
-              return p.then(function(res) {
-                if (res && res.display === 'granted') {
-                  return scheduleRecurring(ln, showToast).then(function() { return true; });
-                }
-                if (showToast) toast('請先喺手機設定開啟呢個 App 嘅通知權限');
-                return false;
-              }).catch(function() { return false; });
-            }
-            var origSaveSettings = window.saveSettings;
-            window.saveSettings = function() {
-              if (origSaveSettings) origSaveSettings();
-              syncNativeReminders(true, true);
-            };
-            var origTestNotification = window.testNotification;
-            window.testNotification = function() {
-              var ln = getLN();
-              if (!ln) {
-                if (origTestNotification) origTestNotification();
-                return;
-              }
-              ln.requestPermissions().then(function(res) {
-                if (!res || res.display !== 'granted') {
-                  toast('通知權限未開啟，請到手機設定允許通知');
-                  return;
-                }
-                ensureChannel(ln)
-                  .then(function() { return scheduleRecurring(ln, false); })
-                  .then(function() {
-                    return ln.schedule({
-                      notifications: [{
-                        id: 999,
-                        title: '教班打卡提醒',
-                        body: '測試成功！你今日有冇去教班？',
-                        channelId: 'teaching_reminders',
-                        schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true }
-                      }]
-                    });
-                  })
-                  .then(function() {
-                    toast('測試通知將於 3 秒後彈出，同時已設定好定期提醒');
-                  })
-                  .catch(function() {
-                    toast('測試通知失敗，請檢查手機通知及鬧鐘權限');
-                  });
-              }).catch(function() {
-                toast('未能請求通知權限');
-              });
-            };
-            setTimeout(function() { syncNativeReminders(false, false); }, 1500);
-          `;
+          mustReplace(
+            /<div class="card-title"><span>定期提醒鬧鐘（重要）<\/span><\/div>[\s\S]*?id="setSatTime"[\s\S]*?<\/div>\s*<\/div>/,
+            '<div class="card-title"><span>定期提醒鬧鐘（不限班數）</span></div>' +
+            '<p class="tiny" style="margin-top:0;">每班嘅打卡鬧鐘已改為放喺上方<b>「固定課程範本」</b>入面獨立設定，加幾多班就自動加幾多鬧鐘。</p>' +
+            '<div id="alarmSummary" class="tiny" style="background:var(--primary-soft);color:var(--primary-dark);padding:8px 10px;border-radius:10px;font-weight:700;margin-bottom:6px;"></div>',
+            'alarm card'
+          );
+          mustReplace(
+            '<button type="button" class="btn btn-outline" onclick="testNotification()">測試通知</button>\n        </div>',
+            '<button type="button" class="btn btn-outline" onclick="testNotification()">測試通知</button>\n        </div>\n        <button type="button" class="btn btn-soft btn-block btn-sm" style="margin-top:8px;" onclick="syncNativeReminders(true, true)">立即同步全部原生鬧鐘</button>',
+            'sync button'
+          );
 
-          if (!s.includes('syncNativeReminders')) {
-            s = s.replace('/* ---------- Init ---------- */', nativeJs + '\n  /* ---------- Init ---------- */');
-          }
+          mustReplace(
+            /(<label for="tActive"[^>]*>啟用範本<\/label>\s*<\/div>\s*<\/div>)/,
+            '$1\n    <div class="grid-2" style="margin-top:4px;padding-top:10px;border-top:1px dashed var(--line);">\n' +
+            '      <div style="display:flex;align-items:center;gap:8px;padding-top:20px;">\n' +
+            '        <input type="checkbox" id="tRemindEnabled" checked style="width:20px;height:20px;">\n' +
+            '        <label for="tRemindEnabled" style="font-weight:700;font-size:14px;">開啟此班鬧鐘</label>\n' +
+            '      </div>\n' +
+            '      <div>\n' +
+            '        <label class="field-lbl" for="tRemindTime">鬧鐘提醒時間</label>\n' +
+            '        <input type="time" id="tRemindTime">\n' +
+            '      </div>\n' +
+            '    </div>',
+            'template modal alarm fields'
+          );
+
+          mustReplace(
+            "{ id: 'tpl_fri_ss', location: '上水班', weekday: 5, time: '1800-1930', fee: 450, active: true },",
+            "{ id: 'tpl_fri_ss', location: '上水班', weekday: 5, time: '1800-1930', fee: 450, active: true, remindEnabled: true, remindTime: '19:30' },",
+            'default fri template'
+          );
+          mustReplace(
+            "{ id: 'tpl_sat_demo', location: '週六班', weekday: 6, time: '1530-1700', fee: 450, active: true }",
+            "{ id: 'tpl_sat_demo', location: '週六班', weekday: 6, time: '1530-1700', fee: 450, active: true, remindEnabled: true, remindTime: '17:30' }",
+            'default sat template'
+          );
+
+          mustReplace(
+            /function renderSettings\(\) \{[\s\S]*?(?=window\.regenerateAroundNow = function)/,
+            fs.readFileSync('_funcs.js', 'utf8') + '\n  ',
+            'settings & template functions'
+          );
+          mustReplace(
+            /function buildICS\(\) \{[\s\S]*?(?=function downloadBlob\()/,
+            fs.readFileSync('_ics.js', 'utf8') + '\n  ',
+            'buildICS'
+          );
+          mustReplace(
+            "renderSettings();\n      toast('成功還原 ",
+            "renderSettings();\n      syncNativeReminders(false, false);\n      toast('成功還原 ",
+            'restore sync'
+          );
+          mustReplace(
+            "renderSettings();\n      toast('已清空所有本機資料');",
+            "renderSettings();\n      syncNativeReminders(false, false);\n      toast('已清空所有本機資料');",
+            'clear sync'
+          );
+          mustReplace(
+            '/* ---------- Init ---------- */',
+            fs.readFileSync('_inject.js', 'utf8') + '\n  /* ---------- Init ---------- */',
+            'native notifications'
+          );
+
           fs.writeFileSync('www/index.html', s, 'utf8');
-          console.log('www/index.html ready with native notifications');
+          console.log('Done! www/index.html patched for unlimited alarms.');
           EOF
+
+          rm -f _funcs.js _ics.js _inject.js
 
       - name: Create Capacitor 8 Android project
         run: |
